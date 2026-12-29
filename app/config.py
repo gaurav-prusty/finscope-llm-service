@@ -21,15 +21,12 @@ class Settings(BaseSettings):
     # --- LLM provider ---
     # Which LLMClient implementation services/ actually gets -- a deployment-level
     # switch (app/llm/client.py's get_llm_client()), not a per-request choice.
-    # Defaults to cerebras (live-verified end to end). Groq's free tier caps TOKENS
-    # PER MINUTE at 8,000 for every structured-output model, and one full Item 1A
-    # section is ~12-13K tokens, so a real filing is rejected with a 413 no matter
-    # how long you wait. Gemini's free tier works but is 20 requests/day/model with
-    # frequent 503 "high demand" overloads. Cerebras: full filing fits (65K context,
-    # 30K tokens/min), streaming works; tradeoff is 5 requests/min. Flip to "anthropic", "groq" or "cerebras" via
-    # this alone. (Cerebras: the same-day-deploy fallback when Gemini's per-model
-    # daily quota and 503 overloads blocked it -- full filing fits its context.)
-    llm_provider: str = "cerebras"
+    # Defaults to gemini: its free tier takes a full filing, and 503 "high demand"
+    # overloads are covered by gemini_fallback_model below. Cerebras, the previous
+    # default, began answering 402 Payment Required (seen 2026-12-29). Groq's free
+    # tier caps tokens/minute at 8,000, too small for a full Item 1A (~12-13K).
+    # Flip to "anthropic", "groq" or "cerebras" via this alone.
+    llm_provider: str = "gemini"
     # Optional so the app can boot (and /health can pass) before any key exists.
     # The summarize path (Part 5) will fail loudly if the *active* provider's key
     # is missing.
@@ -43,6 +40,9 @@ class Settings(BaseSettings):
     # and live-verified working against a real key, but its free tier is only
     # 20 requests/day/model/project -- also discovered live (see CLAUDE.md).
     gemini_model: str = "gemini-3.6-flash"
+    # Tried only when gemini_model still returns 429/5xx after its retries
+    # (503 "high demand" is common on the free tier). Empty string disables it.
+    gemini_fallback_model: str = "gemini-3.1-flash-lite"
     groq_api_key: str | None = None
     # Only openai/gpt-oss-20b and openai/gpt-oss-120b support strict-mode
     # structured outputs on Groq (llama-3.3-70b-versatile does NOT, despite

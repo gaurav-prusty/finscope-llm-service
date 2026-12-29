@@ -15,6 +15,9 @@ Groq/Gemini free tiers proved unusable -- see Post-Phase-1 changes in `CLAUDE.md
 `phase1-summary.md`. All three endpoints are live: `/health`, `/summarize`, and `/summarize/stream`
 (real incremental SSE).
 
+**Update 2026-12-29**: Cerebras now requires payment, so the default provider is Gemini, with a
+fallback model for overloads. Where this README says Cerebras is current, it is out of date.
+
 ## Live demo
 
 **[▶ Watch the demo (Google Drive)](https://drive.google.com/file/d/1zlsChBmUbgCqE7RfsBKvuUEM_fmCecz7/view?usp=sharing)** - the service running on AWS Lambda:

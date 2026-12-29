@@ -263,6 +263,7 @@ class GeminiClient(LLMClient):
             # below is already the only retry layer with no override needed.
         )
         self._model = model or settings.gemini_model
+        self._fallback_model = settings.gemini_fallback_model
         self._max_tokens = settings.llm_max_tokens
         self._max_attempts = settings.llm_max_retries
 
@@ -291,20 +292,30 @@ class GeminiClient(LLMClient):
             before_sleep=before_sleep_log(logger, logging.WARNING),
             reraise=True,
         )
-        response = retryer(
-            self._client.models.generate_content,
-            model=self._model,
-            contents=user,
-            config=self._config(system, response_model),
-        )
+        # Primary, then fallback (deduplicated, blank = disabled). Only errors
+        # worth retrying move on to the next model.
+        models = list(dict.fromkeys(m for m in (self._model, self._fallback_model) if m))
+        for model in models:
+            try:
+                response = retryer(
+                    self._client.models.generate_content,
+                    model=model,
+                    contents=user,
+                    config=self._config(system, response_model),
+                )
+                break
+            except genai_errors.APIError as exc:
+                if model == models[-1] or not _is_transient_gemini_error(exc):
+                    raise
+                logger.warning("gemini model %s unavailable (%s), falling back", model, exc.code)
         parsed = response_model.model_validate_json(response.text)
         input_tokens = response.usage_metadata.prompt_token_count
         output_tokens = response.usage_metadata.candidates_token_count
-        log_usage(self._model, input_tokens, output_tokens)
+        log_usage(model, input_tokens, output_tokens)
         return LLMResult(
             parsed=parsed,
             usage=LLMUsage(input_tokens=input_tokens, output_tokens=output_tokens),
-            model=self._model,
+            model=model,
         )
 
     @contextmanager
