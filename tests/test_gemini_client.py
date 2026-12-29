@@ -89,14 +89,29 @@ def test_generate_structured_retries_transient_failures_then_succeeds(monkeypatc
 def test_generate_structured_gives_up_after_max_attempts(monkeypatch) -> None:
     monkeypatch.setattr("tenacity.nap.time.sleep", lambda seconds: None)
     client = GeminiClient(api_key="test-key")
-    # settings.llm_max_retries defaults to 3 -- script exactly that many failures
-    fake_call = _ScriptedCall([_status_error(503), _status_error(503), _status_error(503)])
+    client._max_attempts = 3  # independent of the local .env
+    client._fallback_model = "fallback-model"
+    fake_call = _ScriptedCall([_status_error(503)] * 6)
     monkeypatch.setattr(client._client.models, "generate_content", fake_call)
 
     with pytest.raises(genai_errors.APIError):
         client.generate_structured(system="s", user="u", response_model=_Greeting)
 
-    assert fake_call.call_count == 3  # bounded -- no unbounded retry
+    assert fake_call.call_count == 6  # 3 per model, then bounded
+
+
+def test_generate_structured_falls_back_when_primary_stays_unavailable(monkeypatch) -> None:
+    monkeypatch.setattr("tenacity.nap.time.sleep", lambda seconds: None)
+    client = GeminiClient(api_key="test-key")
+    client._max_attempts = 3
+    client._fallback_model = "fallback-model"
+    fake_call = _ScriptedCall([_status_error(503)] * 3 + [_FakeGeminiResponse()])
+    monkeypatch.setattr(client._client.models, "generate_content", fake_call)
+
+    result = client.generate_structured(system="s", user="u", response_model=_Greeting)
+
+    assert fake_call.call_count == 4
+    assert result.model == "fallback-model"
 
 
 def test_generate_structured_does_not_retry_client_errors(monkeypatch) -> None:

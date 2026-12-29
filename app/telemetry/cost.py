@@ -34,6 +34,7 @@ PRICING_USD_PER_MTOK: dict[str, tuple[float, float]] = {
     # If usage ever exceeds the free-tier quota, Gemini rate-limits (429) at
     # the API-key tier rather than silently billing, so 0.0 stays accurate.
     "gemini-3.6-flash": (0.0, 0.0),
+    "gemini-3.1-flash-lite": (0.0, 0.0),  # config.py's gemini_fallback_model
     # Same reasoning: Groq's Free tier is a separate, non-billing tier from
     # its opt-in "Developer" plan (console.groq.com/settings/billing/plans) --
     # exceeding the free quota 429s, it doesn't charge, unless you explicitly
